@@ -13,19 +13,20 @@ import (
 // matched, by its answer or by policy, and none failed. A turn that does not
 // pass is evaluated in full, as any request is. The request signals held's
 // response_guard reads once the model has answered are evaluated with them,
-// alone where they can be, and have no say in the hold.
+// alone where they can be, and have no say in the hold. Where they cannot be,
+// this is the full evaluation, and its results are returned with the answer.
 func (r *OpenAIRouter) toolTurnGuardPasses(
 	originalModel string,
 	signalInput signalEvaluationInput,
 	nonUserMessages []string,
 	ctx *RequestContext,
 	held *config.Decision,
-) (bool, error) {
+) (bool, *classification.SignalResults, error) {
 	classifier := r.classifierForRequest(ctx)
 	guards := classifier.ToolResultGuards()
 	signals, alone := classifier.ResponseGuardSignals(held.Plugins)
 	if len(guards) == 0 && len(signals) == 0 {
-		return true, nil
+		return true, nil, nil
 	}
 	if alone {
 		maps.Copy(signals, guards)
@@ -33,9 +34,13 @@ func (r *OpenAIRouter) toolTurnGuardPasses(
 	}
 	results, err := r.evaluateSignalsForDecision(originalModel, signalInput, nonUserMessages, ctx, nil)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	return toolResultGuardsClean(results, guards), nil
+	passes := toolResultGuardsClean(results, guards)
+	if alone {
+		results = nil
+	}
+	return passes, results, nil
 }
 
 // toolResultGuardsClean reports that no guard of guards matched or failed.

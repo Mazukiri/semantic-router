@@ -46,19 +46,24 @@ func (r *OpenAIRouter) performDecisionEvaluation(originalModel string, history s
 
 	r.restoreHeldModel(ctx, signalInput.conversationFacts)
 	candidates := r.decisionCandidatesForRequest(originalModel, ctx)
+	var signals *classification.SignalResults
 	if hold, ok := r.heldToolTurn(originalModel, signalInput.conversationFacts, ctx, candidates); ok {
-		passes, err := r.toolTurnGuardPasses(originalModel, signalInput, history.nonUserMessages, ctx, hold.decision)
+		passes, evaluated, err := r.toolTurnGuardPasses(originalModel, signalInput, history.nonUserMessages, ctx, hold.decision)
 		if err != nil {
 			return "", 0, entropy.ReasoningDecision{}, "", err
 		}
 		if passes {
 			return r.applyToolTurnHold(hold, originalModel, signalInput, history.currentUserMessage, ctx)
 		}
+		signals = evaluated
 	}
 	candidates = r.applicableDecisions(ctx, candidates, signalInput.conversationFacts)
-	signals, authzErr := r.evaluateSignalsForDecision(originalModel, signalInput, history.nonUserMessages, ctx, candidates)
-	if authzErr != nil {
-		return "", 0, entropy.ReasoningDecision{}, "", authzErr
+	if signals == nil {
+		var authzErr error
+		signals, authzErr = r.evaluateSignalsForDecision(originalModel, signalInput, history.nonUserMessages, ctx, candidates)
+		if authzErr != nil {
+			return "", 0, entropy.ReasoningDecision{}, "", authzErr
+		}
 	}
 	r.readFreshGate(ctx, signals)
 	if request := ctx.routingMemory; request != nil && request.instruction != "" {

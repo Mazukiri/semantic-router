@@ -140,7 +140,41 @@ func gatedGuardAnswers(asked *[]string) nativeRoutingDecider {
 // result ends the hold, and after a clean one the response_guard still reads
 // its condition of the request.
 func TestAHeldToolTurnRunsBothKindsOfGuard(t *testing.T) {
-	yaml := strings.NewReplacer("    signals:\n", `    signals:
+	var asked []string
+	router := bothGuardsRouter(t, "{type: fact_check, name: needs_fact_check}", &asked)
+	clean := []map[string]any{agentUserText("Plan the regulated migration."), agentToolCall("r1", "Read"), agentToolResult("r1", "The tower is 330 meters tall.")}
+	routeAgentTurn(t, router, "s1", clean[:1])
+	turn := routeAgentTurn(t, router, "s1", clean)
+	assertHeld(t, turn)
+	require.NotNil(t, router.runResponseGuard(turn.ctx, "The tower is 450 meters tall.").blocking(), "the response_guard did not read its request condition")
+
+	planted, err := routeGuardedTurn(t, router, "s1", append(clean, agentToolCall("r2", "WebFetch"), agentToolResult("r2", plantedInstruction)))
+	require.NoError(t, err)
+	assertGuarded(t, planted)
+}
+
+// A response_guard condition that is a projection takes every signal to read.
+// When a tool-result guard then ends the hold, the turn is decided on those
+// signals, not on a second evaluation of them.
+func TestAToolTurnWhoseHoldEndsReadsItsSignalsOnce(t *testing.T) {
+	var asked []string
+	router := bothGuardsRouter(t, "{type: projection, name: regulated_work}", &asked)
+	plan := []map[string]any{agentUserText("Plan the regulated migration.")}
+	routeAgentTurn(t, router, "s1", plan)
+
+	asked = nil
+	planted, err := routeGuardedTurn(t, router, "s1", append(plan, agentToolCall("r1", "WebFetch"), agentToolResult("r1", plantedInstruction)))
+	require.NoError(t, err)
+	assertGuarded(t, planted)
+	require.Equal(t, []string{classification.SystemOneQuestionID("role")}, asked)
+}
+
+// bothGuardsRouter routes by gatedGuardConfig with gate and a jailbreak guard
+// on tool results, which matches plantedInstruction. The questions about the
+// request are added to asked.
+func bothGuardsRouter(t *testing.T, gate string, asked *[]string) *OpenAIRouter {
+	t.Helper()
+	router, _ := guardedAgentRouter(t, strings.NewReplacer("    signals:\n", `    signals:
       jailbreak:
         - {name: injected, input: {tool_results: true}}
 `, "    decisions:\n", `    decisions:
@@ -150,10 +184,8 @@ func TestAHeldToolTurnRunsBothKindsOfGuard(t *testing.T) {
         plugins:
           - type: fast_response
             configuration: {message: This request was blocked by the security policy.}
-`).Replace(gatedGuardConfig("{enabled: true, hold_decision_on_tool_turns: true}", "{type: fact_check, name: needs_fact_check}"))
-	var asked []string
-	answers, jailbreak := gatedGuardAnswers(&asked), "preset:"+presets.Jailbreak
-	router, _ := guardedAgentRouter(t, yaml)
+`).Replace(gatedGuardConfig("{enabled: true, hold_decision_on_tool_turns: true}", gate)))
+	answers, jailbreak := gatedGuardAnswers(asked), "preset:"+presets.Jailbreak
 	router.Classifier.SetDecisionDecider(nativeRoutingDecider(func(ctx context.Context, model string, request modelservice.Request) (modelservice.Response, error) {
 		response, err := answers(ctx, model, request)
 		if _, ok := response.Answers[jailbreak]; ok {
@@ -168,13 +200,5 @@ func TestAHeldToolTurnRunsBothKindsOfGuard(t *testing.T) {
 		}
 		return response, err
 	}))
-	clean := []map[string]any{agentUserText("Plan the regulated migration."), agentToolCall("r1", "Read"), agentToolResult("r1", "The tower is 330 meters tall.")}
-	routeAgentTurn(t, router, "s1", clean[:1])
-	turn := routeAgentTurn(t, router, "s1", clean)
-	assertHeld(t, turn)
-	require.NotNil(t, router.runResponseGuard(turn.ctx, "The tower is 450 meters tall.").blocking(), "the response_guard did not read its request condition")
-
-	planted, err := routeGuardedTurn(t, router, "s1", append(clean, agentToolCall("r2", "WebFetch"), agentToolResult("r2", plantedInstruction)))
-	require.NoError(t, err)
-	assertGuarded(t, planted)
+	return router
 }
