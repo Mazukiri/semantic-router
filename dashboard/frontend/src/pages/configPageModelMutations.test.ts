@@ -109,7 +109,7 @@ describe('effective model edit round trips', () => {
     },
     routing: {
       modelCards: [
-        { name: builtIn.id, description: 'Deployment description', max_output_tokens: 8192 },
+        { name: 'local', description: 'Deployment description', max_output_tokens: 8192 },
       ],
     },
   }
@@ -149,7 +149,7 @@ describe('effective model edit round trips', () => {
     const result = serialized(
       buildEditedModelConfig(initial, model, { ...editModelFormData(model), description: '' }),
     )
-    expect(result.routing?.modelCards).toEqual([{ name: builtIn.id, max_output_tokens: 8192 }])
+    expect(result.routing?.modelCards).toEqual([{ name: 'local', max_output_tokens: 8192 }])
     expect(normalized(result).description).toBe(builtIn.description)
   })
 

@@ -5,8 +5,7 @@ import { validateEntrypointForm } from './configPageEntrypointsRecipesSupport'
 import {
   canonicalizeConfigForManagerSave,
   projectCanonicalConfigForManager,
-  removeModelCardDataIfUnreferenced,
-  routingModelCardReferenceCount,
+  removeEvaluationRecordsIfUnreferenced,
   writeRoutingModelCard,
 } from './configPageCanonicalization'
 
@@ -18,23 +17,22 @@ const sharedConfig = (): ConfigData => ({
     ],
   },
   routing: {
-    modelCards: [{ name: 'openai/gpt-5.4', description: 'Approved profile' }],
+    modelCards: [{ name: 'public-a', description: 'Approved profile' }],
   },
 })
 
-describe('shared routing model card canonicalization', () => {
-  it('preserves an existing catalog override when a second alias adds no metadata', () => {
+describe('aliases of one catalog model', () => {
+  it('preserves an existing override when an edit adds no metadata', () => {
     const config = sharedConfig()
 
-    writeRoutingModelCard(config, 'openai/gpt-5.4', {})
+    writeRoutingModelCard(config, 'public-a', {})
 
     expect(config.routing?.modelCards).toEqual([
-      { name: 'openai/gpt-5.4', description: 'Approved profile' },
+      { name: 'public-a', description: 'Approved profile' },
     ])
-    expect(routingModelCardReferenceCount(config, 'openai/gpt-5.4')).toBe(2)
   })
 
-  it('removes an old override only after the last alias changes catalog or is deleted', () => {
+  it('share evaluation records until the last alias changes catalog or is deleted', () => {
     const config = sharedConfig()
     config.evaluation = {
       records: [
@@ -47,20 +45,18 @@ describe('shared routing model card canonicalization', () => {
     }
     config.providers!.models[0].catalog = 'anthropic/claude-sonnet-5'
 
-    removeModelCardDataIfUnreferenced(config, 'openai/gpt-5.4')
-    expect(config.routing?.modelCards).toHaveLength(1)
+    removeEvaluationRecordsIfUnreferenced(config, 'openai/gpt-5.4')
     expect(config.evaluation?.records).toHaveLength(1)
 
     config.providers!.models = config.providers!.models.filter((model) => model.name !== 'public-b')
-    removeModelCardDataIfUnreferenced(config, 'openai/gpt-5.4')
-    expect(config.routing?.modelCards).toEqual([])
+    removeEvaluationRecordsIfUnreferenced(config, 'openai/gpt-5.4')
     expect(config.evaluation).toBeUndefined()
   })
 
-  it('allows an explicit edit to clear the shared override', () => {
+  it('allows an explicit edit to clear an override', () => {
     const config = sharedConfig()
 
-    writeRoutingModelCard(config, 'openai/gpt-5.4', {}, { removeWhenEmpty: true })
+    writeRoutingModelCard(config, 'public-a', {}, { removeWhenEmpty: true })
 
     expect(config.routing?.modelCards).toEqual([])
   })

@@ -49,8 +49,7 @@ const normalizedProviderModel = (
   builtInByName: Map<string, BuiltInModelMetadata>,
   catalog?: BuiltInModelCatalog | null,
 ): NormalizedModel => {
-  const cardID = model.catalog || model.name
-  const override = cardByName.get(cardID)
+  const override = cardByName.get(model.name)
   const builtIn = model.catalog ? builtInByName.get(model.catalog) : undefined
   const reasoningConstraints = catalogReasoningConstraints(model, catalog)
   return {
@@ -102,7 +101,7 @@ const canonicalModels = (
   const models = providerModels.map((model) =>
     normalizedProviderModel(model, cardByName, builtInByName, catalog),
   )
-  const boundCards = new Set(providerModels.map((model) => model.catalog || model.name))
+  const boundCards = new Set(providerModels.map((model) => model.name))
   for (const card of cards) {
     if (!boundCards.has(card.name)) models.push(normalizedUnboundCard(card))
   }

@@ -8,7 +8,7 @@ import type { ConfigData } from './configPageSupport'
 const catalog = generatedCatalog as unknown as BuiltInModelCatalog
 
 describe('config page model normalization', () => {
-  it('joins a request alias to its catalog card and canonical-name override', () => {
+  it('joins a request alias to its catalog card and its own override', () => {
     const builtIn = catalog.models[0]
     const config: ConfigData = {
       providers: {
@@ -21,7 +21,7 @@ describe('config page model normalization', () => {
         ],
       },
       routing: {
-        modelCards: [{ name: builtIn.id, description: 'Approved production override' }],
+        modelCards: [{ name: 'frontier', description: 'Approved production override' }],
       },
     }
 
@@ -31,7 +31,7 @@ describe('config page model normalization', () => {
         catalog: builtIn.id,
         description: 'Approved production override',
         capabilities: builtIn.capabilities,
-        card_override: expect.objectContaining({ name: builtIn.id }),
+        card_override: expect.objectContaining({ name: 'frontier' }),
       }),
     ])
   })

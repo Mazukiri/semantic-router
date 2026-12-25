@@ -131,9 +131,6 @@ function attachModelFacts(next: ConfigData, cards: RoutingModelCard[]) {
   for (const card of cards) {
     let model = models.find((candidate) => candidate.name === card.name)
     if (!model) {
-      model = models.find((candidate) => candidate.catalog?.trim() === card.name)
-    }
-    if (!model) {
       model = { name: card.name }
       models.push(model)
     }

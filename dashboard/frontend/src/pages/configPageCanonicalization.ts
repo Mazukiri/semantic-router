@@ -64,23 +64,20 @@ export const writeRoutingModelCard = (
   }
 }
 
-export const routingModelCardReferenceCount = (cfg: ConfigData, name: string): number =>
-  (cfg.providers?.models || []).filter((model) => (model.catalog?.trim() || model.name) === name)
-    .length
-
-export const removeModelCardDataIfUnreferenced = (cfg: ConfigData, name: string) => {
-  if (routingModelCardReferenceCount(cfg, name) === 0) {
-    removeRoutingModelCard(cfg, name)
-    if (cfg.evaluation?.records) {
-      cfg.evaluation.records = cfg.evaluation.records.filter((record) => record.model !== name)
-      if (
-        cfg.evaluation.records.length === 0 &&
-        !cfg.evaluation.benchmarks?.length &&
-        !cfg.evaluation.indices?.length
-      ) {
-        delete cfg.evaluation
-      }
-    }
+// Evaluation records name a model by its catalog ID, or by its name without
+// one, so aliases of one catalog model share them.
+export const removeEvaluationRecordsIfUnreferenced = (cfg: ConfigData, id: string) => {
+  const referenced = (cfg.providers?.models || []).some(
+    (model) => (model.catalog?.trim() || model.name) === id,
+  )
+  if (referenced || !cfg.evaluation?.records) return
+  cfg.evaluation.records = cfg.evaluation.records.filter((record) => record.model !== id)
+  if (
+    cfg.evaluation.records.length === 0 &&
+    !cfg.evaluation.benchmarks?.length &&
+    !cfg.evaluation.indices?.length
+  ) {
+    delete cfg.evaluation
   }
 }
 

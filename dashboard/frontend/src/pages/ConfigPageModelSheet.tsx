@@ -118,9 +118,7 @@ interface ConfigPageModelSheetProps {
 /** The configuration entry of a model as config.yaml states it: binding and facts together. */
 function canonicalModelEntry(config: ConfigData | null, model: NormalizedModel) {
   const entry = config?.providers?.models?.find((candidate) => candidate.name === model.name)
-  const card = config?.routing?.modelCards?.find(
-    (candidate) => candidate.name === (model.catalog || model.name),
-  )
+  const card = config?.routing?.modelCards?.find((candidate) => candidate.name === model.name)
   const merged: Record<string, unknown> = { ...(entry ?? { name: model.name }) }
   for (const [key, value] of Object.entries(card ?? {})) {
     if (key !== 'name' && merged[key] === undefined) merged[key] = value

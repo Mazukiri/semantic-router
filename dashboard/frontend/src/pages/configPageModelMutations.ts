@@ -3,7 +3,8 @@ import { buildConnectedProviderModel } from './configPageConnectModelSupport'
 import {
   cloneConfigData,
   ensureProvidersConfig,
-  removeModelCardDataIfUnreferenced,
+  removeEvaluationRecordsIfUnreferenced,
+  removeRoutingModelCard,
   writeRoutingModelCard,
 } from './configPageCanonicalization'
 import { buildProviderModelPayload, effectiveModelCardFormData } from './configPageModelFormSupport'
@@ -23,8 +24,7 @@ export function buildAddedModelConfig(
 ): ConfigData {
   const next = cloneConfigData(config)
   const providers = ensureProvidersConfig(next)
-  const catalogID = catalogIDFromForm(data, modelName)
-  writeRoutingModelCard(next, catalogID, modelCardPatch(data))
+  writeRoutingModelCard(next, modelName, modelCardPatch(data))
   providers.models.push(buildProviderModelPayload(modelName, data))
   return next
 }
@@ -59,19 +59,21 @@ export function buildEditedModelConfig(
   const next = cloneConfigData(config)
   if (next.providers?.models) {
     const providers = ensureProvidersConfig(next)
-    const oldCardID = model.catalog || model.name
-    const nextCatalog = catalogIDFromForm(data, '') || undefined
-    const nextCardID = nextCatalog || model.name
+    const oldID = model.catalog || model.name
+    const nextID = catalogIDFromForm(data, model.name)
     providers.models = providers.models.map((providerModel: ProviderModel) =>
       providerModel.name === model.name
         ? { ...providerModel, ...buildProviderModelPayload(model.name, data, providerModel) }
         : providerModel,
     )
-    if (oldCardID !== nextCardID) removeModelCardDataIfUnreferenced(next, oldCardID)
-    const existingCard = next.routing?.modelCards?.find((card) => card.name === nextCardID)
+    if (oldID !== nextID) {
+      removeRoutingModelCard(next, model.name)
+      removeEvaluationRecordsIfUnreferenced(next, oldID)
+    }
+    const existingCard = next.routing?.modelCards?.find((card) => card.name === model.name)
     const patch = editedModelCardPatch(model, data, existingCard)
     if (existingCard || Object.values(patch).some((value) => value !== undefined)) {
-      writeRoutingModelCard(next, nextCardID, patch, { removeWhenEmpty: true })
+      writeRoutingModelCard(next, model.name, patch, { removeWhenEmpty: true })
     }
   }
   return next
@@ -102,7 +104,7 @@ export function buildConnectedModelsConfig(
         reliability: input.reliability,
       }),
     )
-    writeRoutingModelCard(next, catalogID || modelName, input.metadata)
+    writeRoutingModelCard(next, modelName, input.metadata)
   }
   return next
 }
@@ -121,7 +123,8 @@ export function buildDeletedModelsConfig(
     )
     for (const modelName of namesToDelete) {
       const model = models.find((candidate) => candidate.name === modelName)
-      removeModelCardDataIfUnreferenced(next, model?.catalog || modelName)
+      removeRoutingModelCard(next, modelName)
+      removeEvaluationRecordsIfUnreferenced(next, model?.catalog || modelName)
     }
   }
   return next
