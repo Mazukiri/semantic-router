@@ -473,8 +473,9 @@ One schema, which `vllm-srun serve --systemone-schema` sets:
   extensions. A request is decoded strictly, any other member refused with 400
   naming it; an object state without `roles` gives no part a role; assets whose
   placeholders lead the state (images, then videos, then one other item) are
-  read in front of that item; `TypeSafe-Danger-Zone-Long-Context: true` reads a
-  long context. Errors are the standard `detail` (a list on a 422) with flat
+  read in front of that item, and an image used again in it or in a question is
+  read there too; `TypeSafe-Danger-Zone-Long-Context: true` reads a long
+  context. Errors are the standard `detail` (a list on a 422) with flat
   `code`, `question`, `state`, `reason` and `limit`, and an overloaded process
   answers 529 with `Retry-After`. See [System One schemas](../../system-one/use/schemas.md).
 - **`vllm-sr/4.0`**: the forms below as they are, and every 5.0 form; an
